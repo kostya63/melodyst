@@ -1,49 +1,34 @@
 #!/usr/bin/env python3
+"""Minimal project file listing helper.
+
+This is intentionally lightweight (no external indexer dependency).
+Run from the repository root to refresh .index_cache/project_files.txt.
 """
-Скрипт для индексации проекта и сохранения результатов в постоянное хранилище
-"""
+
+from __future__ import annotations
 
 import os
-import sys
+from pathlib import Path
 
-# Путь к проекту
-project_path = "/mnt/sdb1/projects/dl3"
-index_cache_path = os.path.join(project_path, ".index_cache")
 
-def setup_index_storage():
-    """Настройка постоянного хранилища индекса"""
-    if not os.path.exists(index_cache_path):
-        os.makedirs(index_cache_path)
-        print(f"Создан каталог для хранения индекса: {index_cache_path}")
-    else:
-        print(f"Каталог хранения индекса уже существует: {index_cache_path}")
+def main() -> None:
+    project_path = Path(__file__).resolve().parent
+    cache_dir = project_path / ".index_cache"
+    cache_dir.mkdir(exist_ok=True)
 
-def index_project():
-    """Индексация проекта"""
-    print("Индексация проекта...")
-    # Здесь будет логика индексации файлов
-    # Для реальной реализации нужно использовать соответствующие инструменты
-    
-    # Пример: перечисление Python файлов
     python_files = []
     for root, dirs, files in os.walk(project_path):
-        for file in files:
-            if file.endswith('.py'):
-                full_path = os.path.join(root, file)
-                relative_path = os.path.relpath(full_path, project_path)
-                python_files.append(relative_path)
-    
-    print(f"Найдено Python файлов: {len(python_files)}")
-    
-    # Сохраняем список файлов в кэш
-    index_file = os.path.join(index_cache_path, "project_files.txt")
-    with open(index_file, 'w') as f:
-        for file in python_files:
-            f.write(f"{file}\n")
-    
-    print(f"Индекс сохранен в: {index_file}")
+        dirs[:] = [d for d in dirs if d not in {".git", "__pycache__", ".index_cache", ".venv"}]
+        for name in files:
+            if name.endswith(".py"):
+                full_path = Path(root) / name
+                python_files.append(str(full_path.relative_to(project_path)))
+
+    python_files.sort()
+    index_file = cache_dir / "project_files.txt"
+    index_file.write_text("\n".join(python_files) + ("\n" if python_files else ""))
+    print(f"Indexed {len(python_files)} Python files -> {index_file}")
+
 
 if __name__ == "__main__":
-    setup_index_storage()
-    index_project()
-    print("Индексация проекта завершена!")
+    main()

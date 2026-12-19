@@ -2,6 +2,8 @@
 
 PyTorch audio-embedding / metric-learning experiments. No package manifest, tests, CI, or git; scripts are run directly and configured by top-of-file constants.
 
+Актуальное состояние кода, окружения и список блокеров: [`docs/audit.md`](docs/audit.md). Если этот файл (`AGENTS.md`) расходится с аудитом (окружение, запуск, отсутствующие скрипты), доверяйте `docs/audit.md`.
+
 ## Environment
 
 - Use the `dl4` conda env: `/mnt/sdb1/anaconda/envs/dl4/bin/python` (Python 3.11, torch 2.9.1+cu128, CUDA works). The `cpython-311` files in `__pycache__` match this env.
@@ -26,9 +28,15 @@ PyTorch audio-embedding / metric-learning experiments. No package manifest, test
 
 ## Gotchas
 
-- LMDB caches (`data/**/cache/*.lmdb`) are filled during dataset construction, keyed by row index after filtering, and never invalidated. Delete the cache dir to rebuild. Do not share one `lmdb_audio_path` between train and test: `_fill_database` only writes missing keys, so the later split silently reuses the first split's cached audio.
+- LMDB caches (`data/**/cache/*.lmdb`) are filled during dataset construction. Keys are now `audio:<sha1(abs_path)>` / `noise:<sha1(abs_path)>`, not row indices, so train and test can safely share one `lmdb_audio_path`; `open_lmdb` also reuses one env per file per process. Old index-keyed entries are ignored (delete the cache to reclaim space). Cached audio is still never invalidated when a file changes at the same path, so delete the cache after replacing audio files.
 - `my_net.wrn_nn` flattens after `AdaptiveAvgPool2d((2, 2))` and feeds `inner_dim*2*2` to its head. Changing `n_mels`, `sound_len`, or layer widths requires a matching `inner_dim` or checkpoint loading fails.
 - The metadata CSV has a duplicate header row at line 9337 (`subset,instrument,...`). Filtering by `subset` drops it; do not assume every row is a sample.
 - VAE classes in `my_net.py` hardcode `.cuda()` (encoder `Normal`, reparameterization), so they are CUDA-only. `wrn_nn` is not.
 - No `.pth` checkpoints are present; `FIRST_RUN=False` makes `train_melodyst.py` load `saved_path` and fail. Keep it `True` unless you supply one.
 - `train_melodyst.py` writes a checkpoint dict (`model_state_dict`, `optimizer_state_dict`, `epochs`, `lr`) to `path` in the repo root after every run, even a quick test run.
+
+## Правила работы с индексом кода (codebase-search)
+1. При начале работы с проектом убедись, что путь проекта установлен в `/mnt/sdb1/projects/my_sound/melodyst` и индекс актуален (при необходимости вызови `set_project_path` или `refresh_index` из MCP `codebase-search`).
+2. Для поиска функций, классов и понимания архитектуры в первую очередь используй семантический и символьный поиск `codebase-search`, а не сплошное чтение всех файлов.
+3. После создания новых `.py` файлов или существенного изменения структуры существующих модулей **всегда вызывай `refresh_index`** в `codebase-search` перед завершением ответа.
+
